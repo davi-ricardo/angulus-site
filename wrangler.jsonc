@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "angulus-site",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Desliga os endereços *.workers.dev, que seriam uma porta dos fundos.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "angulus", "database_id": "COLE_AQUI_O_ID", "migrations_dir": "migrations" }
+  ]
+  // Na hora de colocar no ar, descomente e troque pelos seus domínios:
+  // ,"routes": [
+  //   { "pattern": "seudominio.com.br", "custom_domain": true },
+  //   { "pattern": "NOME-DO-PAINEL.seudominio.com.br", "custom_domain": true }
+  // ]
+}

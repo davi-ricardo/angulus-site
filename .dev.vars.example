@@ -1,0 +1,3 @@
+# Copie para .dev.vars (só no seu computador, nunca envie para o GitHub)
+ADMIN_HOST=admin.localhost
+DEV_ADMIN=1

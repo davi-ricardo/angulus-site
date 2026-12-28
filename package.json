@@ -1,0 +1,25 @@
+{
+  "name": "angulus-site",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "banco:local": "wrangler d1 migrations apply angulus --local",
+    "banco:producao": "wrangler d1 migrations apply angulus --remote",
+    "publicar": "wrangler deploy",
+    "test": "node testes/login.mjs && sh testes/seguranca.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "hono": "^5.0.6",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "type": "module",
+  "private": true
+}
