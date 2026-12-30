@@ -4,22 +4,24 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "wrangler dev",
-    "banco:local": "wrangler d1 migrations apply angulus --local",
-    "banco:producao": "wrangler d1 migrations apply angulus --remote",
-    "publicar": "wrangler deploy",
-    "test": "node testes/login.mjs && sh testes/seguranca.sh"
+    "preparar": "node scripts/preparar.mjs",
+    "dev": "node --env-file=.env --watch src/servidor.js",
+    "start": "node src/servidor.js",
+    "copia": "node scripts/copia.mjs",
+    "test": "node testes/seguranca.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
     "hono": "^5.0.6",
-    "jose": "^6.3.1"
-  },
-  "devDependencies": {
-    "wrangler": "^4.177.0"
+    "jose": "^6.3.1",
+    "qrcode-generator": "^2.0.4"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
 }

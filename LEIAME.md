@@ -1,63 +1,111 @@
-# Angulus: protótipo do site
+# Angulus
 
-Site público + painel de administração em um único Cloudflare Worker, com banco D1 (SQLite).
+Plataforma editorial independente e curadoria de tecnologia, ciência, cultura digital e ofertas — *"Diferentes perspectivas. Novas descobertas."*
 
-## Rodar no seu computador
-Precisa do Node.js 22 ou mais novo.
+### Sub-marcas
+- **TECH** — Tecnologia, software livre, Linux, IA e infraestrutura
+- **DEALS** — Curadoria de produtos e ofertas com links de afiliados
+- **CULTURE** — Cultura digital e análises
+- **SCIENCE** — Divulgação científica e descobertas
+
+### Identidade Visual
+- Grafite: `#101820`
+- Azul profundo: `#233F63`
+- Off-white: `#F3F1EB`
+- Cinza azulado: `#A7B2C0` / `#8BA6C5`
+
+### Fluxo de Tráfego
+```text
+Usuário → Cloudflare Edge (HTTPS/DNS) → Cloudflare Tunnel (angulus-vps) → 127.0.0.1:3010 → Container angulus-site
+```
+
+Site + painel em Node, com banco SQLite. Roda em Docker na sua VPS, atrás do Cloudflare Tunnel.
+
+## No seu computador
+Precisa do Node.js 22.13 ou mais novo (recomendado: 24).
 
     npm install
-    cp .dev.vars.example .dev.vars      (no Windows: copy .dev.vars.example .dev.vars)
-    npm run banco:local          (rode de novo sempre que receber uma versão nova)
+    npm run preparar     cria o .env e mostra o código de configuração
     npm run dev
 
 - Site: http://localhost:8787
-- Painel: http://admin.localhost:8787 (use Chrome, Edge ou Firefox)
+- Painel: http://admin.localhost:8787
+- `npm test` roda os testes de segurança em um banco temporário.
 
-`npm test` confere o login e as rotas (com o `npm run dev` ligado; no Windows, rode no Git Bash).
+O banco fica na pasta `dados/` e é atualizado sozinho quando o site inicia.
 
-## Pastas
-- `src/index.js`     porta de entrada: decide entre site e painel
-- `src/seguranca.js` quem pode entrar no painel
-- `src/publico.js`   páginas do site
-- `src/admin.js`     painel
-- `migrations/`      tabelas do banco e conteúdo de exemplo
-- `public/`          estilo
+## Na VPS
 
-## Colocar no ar
-1. Registre o domínio e adicione-o à Cloudflare.
-2. `npx wrangler login`
-3. `npx wrangler d1 create angulus` e cole o `database_id` em `wrangler.jsonc`.
-4. Rode `npm run banco:producao`. O conteúdo de exemplo pode ser apagado depois pelo painel.
-5. Em `wrangler.jsonc`, descomente `routes` com o domínio do site e o endereço do painel.
-   Atenção: com `routes` ativo, o painel local deixa de abrir. Para testar no computador, comente de novo.
-6. Em Zero Trust > Access controls > Applications, crie um aplicativo para o endereço do painel,
-   permitindo SOMENTE o seu e-mail. Copie o "Application Audience (AUD) Tag".
-   Faça isso antes do passo 8.
-7. Cadastre as configurações (o comando pergunta o valor de cada uma):
+### 1. Antes
+- Gire o token do túnel (Cloudflare > Redes > Túneis > angulus-vps) e recrie o `cloudflared-angulus`.
+- Copie o projeto (sem `node_modules`, `.env` e `dados`) para `/opt/angulus-site`.
 
-       npx wrangler secret put ADMIN_HOST          (ex.: nome-do-painel.seudominio.com.br)
-       npx wrangler secret put ACCESS_TEAM_DOMAIN  (ex.: https://seutime.cloudflareaccess.com)
-       npx wrangler secret put ACCESS_AUD
-       npx wrangler secret put ADMIN_EMAILS        (seu e-mail)
+### 2. Segredos
+    cd /opt/angulus-site
+    cp .env.exemplo .env && chmod 600 .env
+    openssl rand -hex 32     (vai em SEGREDO)
+    openssl rand -hex 8      (vai em SETUP_TOKEN)
+    nano .env
 
-   NUNCA cadastre DEV_ADMIN em produção.
-8. `npm run publicar`
-9. Teste: seudominio.com.br/admin deve mostrar "Página não encontrada".
+Não use os valores do seu computador. Se o SEGREDO mudar depois, nenhuma senha funciona mais.
 
-## Segurança: o que está feito
-- Fora do endereço do painel, ou sem login válido, as rotas do painel respondem 404.
-- O Worker confere a assinatura do login e o e-mail, além do bloqueio do Access.
-- Endereços *.workers.dev e de prévia desligados.
-- Consultas com parâmetros, textos escapados, proteção contra CSRF, cabeçalhos de segurança.
+### 3. Rota do painel
+No túnel `angulus-vps`, publique um aplicativo com o mesmo nome do ADMIN_HOST apontando para
+`http://127.0.0.1:3010`. O site em si não precisa de mudança na Cloudflare.
 
-## O que "esconder o subdomínio" NÃO faz
-Subdomínios com certificado aparecem em registros públicos de certificados. Um nome difícil de
-adivinhar só reduz tentativas automáticas. Quem protege é o login.
+### 4. Testar antes de trocar (o "Em breve" continua no ar)
+    docker compose build
+
+### 5. Trocar
+    docker stop angulus-holding
+    docker compose up -d
+    curl -I -H "Host: anguluslab.com.br" http://127.0.0.1:3010
+
+Crie a conta do dono na hora em https://SEU-ADMIN_HOST/configurar. Depois apague a linha
+SETUP_TOKEN do `.env` e rode `docker compose up -d`.
+
+Para voltar ao "Em breve":  `docker compose down && docker start angulus-holding`
+Quando estiver tudo certo:  `docker rm angulus-holding`
+
+O banco da VPS começa sem artigos e produtos de exemplo. O conteúdo do seu computador não vai junto.
+
+### 6. Depois: BunkerWeb
+    docker compose down
+    docker compose -f docker-compose.waf.yml up -d --build
+    docker compose -f docker-compose.waf.yml logs -f bw-scheduler
+
+A primeira subida demora alguns minutos. Teste o site, o login e salvar um artigo.
+Se algo quebrar: `docker compose -f docker-compose.waf.yml down && docker compose up -d`.
+Use sempre o mesmo `-f` nos comandos enquanto o WAF estiver ativo.
+Depois de alguns dias sem alarme falso, troque MODSECURITY_SEC_RULE_ENGINE para "On".
+
+## Atualizar o site
+    docker compose up -d --build          (com WAF, acrescente -f docker-compose.waf.yml)
+
+## Cópia do banco
+    docker compose exec angulus-site node scripts/copia.mjs
+    docker compose cp angulus-site:/app/dados ./copias
+
+A cópia tem dados das contas: guarde com cuidado e leve uma para fora da VPS.
+Nunca use `docker compose down -v`: isso apaga o banco.
+
+## Painel
+- Editor visual: o site na tela, ✎ em cada parte, prévia enquanto digita e setas para mover blocos.
+- Artigos, Ferramentas, Produtos, Grupos: conteúdo. Os links de afiliado ficam em Produtos.
+- Aparência: cores dos dois temas, cartões, blocos da página inicial, rodapé e redes.
+- Equipe (só o dono): convida pessoas, marca o que cada uma pode fazer, bloqueia.
+- Histórico (só o dono): quem entrou e o que mudou.
+- Sem a permissão "Publicar", a pessoa só cria e edita rascunhos.
+
+## Perdeu o acesso de dono
+Use um código de reserva. Sem eles, coloque um SETUP_TOKEN novo no `.env`, rode `docker compose up -d` e:
+
+    docker compose exec angulus-site node -e "new (require('node:sqlite').DatabaseSync)('/app/dados/angulus.sqlite').exec(\"DELETE FROM usuarios WHERE papel='dono'\")"
+
+Depois crie outra conta em /configurar.
 
 ## Falta fazer
-- Ativar verificação em duas etapas na conta Cloudflare, no e-mail e no GitHub.
-- Guardar o código em repositório privado.
-- Cópia do banco: `npx wrangler d1 export angulus --remote --output=copia.sql`
-- Escrever a política de privacidade (LGPD) e os textos definitivos.
-- Limite de requisições (WAF > Rate limiting) no painel da Cloudflare.
-- Imagens nos artigos e produtos (ainda não há envio de imagens).
+- Verificação em duas etapas nas contas Cloudflare, e-mail, GitHub e no provedor da VPS.
+- Política de privacidade (LGPD): o painel guarda nome, e-mail e IP de tentativas de login.
+- Agendamento de publicação e histórico de versões dos textos.
+- Alertas (Uptime Kuma apontando para /saude).

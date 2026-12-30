@@ -1,0 +1,17 @@
+# Fase 1: site direto na porta 3010 (sem WAF).
+name: angulus
+services:
+  angulus-site:
+    build: .
+    image: angulus-site
+    container_name: angulus-site
+    restart: unless-stopped
+    env_file: .env
+    ports: ["127.0.0.1:3010:3000"]   # só a própria VPS (e o túnel) alcançam
+    volumes: ["angulus-dados:/app/dados"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  angulus-dados:

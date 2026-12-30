@@ -1,0 +1,63 @@
+# Fase 2: cloudflared -> BunkerWeb (127.0.0.1:3010) -> site (só na rede interna).
+# Uso: docker compose -f docker-compose.waf.yml up -d --build
+name: angulus
+services:
+  bunkerweb:
+    image: bunkerity/bunkerweb:1.6.20
+    restart: unless-stopped
+    ports: ["127.0.0.1:3010:8080"]
+    environment:
+      API_WHITELIST_IP: "127.0.0.0/8 10.20.30.0/24"
+    networks: [bw-universe, bw-services]
+
+  bw-scheduler:
+    image: bunkerity/bunkerweb-scheduler:1.6.20
+    restart: unless-stopped
+    depends_on: [bunkerweb]
+    volumes: ["bw-dados:/data"]
+    environment:
+      BUNKERWEB_INSTANCES: "bunkerweb"
+      API_WHITELIST_IP: "127.0.0.0/8 10.20.30.0/24"
+      SERVER_NAME: "anguluslab.com.br www.anguluslab.com.br ${ADMIN_HOST:?defina ADMIN_HOST no .env}"
+      AUTO_LETS_ENCRYPT: "no"
+      # IP real do visitante (o túnel chega sempre pelo mesmo endereço)
+      USE_REAL_IP: "yes"
+      REAL_IP_HEADER: "CF-Connecting-IP"
+      REAL_IP_FROM: "10.20.30.0/24 10.20.31.0/24 127.0.0.0/8"
+      USE_REVERSE_PROXY: "yes"
+      REVERSE_PROXY_URL: "/"
+      REVERSE_PROXY_HOST: "http://angulus-site:3000"
+      # O site já envia os próprios cabeçalhos de segurança
+      KEEP_UPSTREAM_HEADERS: "*"
+      COOKIE_FLAGS: "* HttpOnly SameSite=Strict"
+      ALLOWED_METHODS: "GET|POST|HEAD"
+      # Uma página carrega vários arquivos de uma vez
+      USE_LIMIT_REQ: "yes"
+      LIMIT_REQ_URL: "/"
+      LIMIT_REQ_RATE: "20r/s"
+      BAD_BEHAVIOR_THRESHOLD: "30"
+      # Comece só registrando. Depois de uns dias sem alarme falso, troque para "On".
+      MODSECURITY_SEC_RULE_ENGINE: "DetectionOnly"
+    networks: [bw-universe]
+
+  angulus-site:
+    build: .
+    image: angulus-site
+    container_name: angulus-site
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["angulus-dados:/app/dados"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [bw-services]
+
+volumes:
+  angulus-dados:
+  bw-dados:
+networks:
+  bw-universe:
+    ipam: { config: [{ subnet: 10.20.30.0/24 }] }
+  bw-services:
+    ipam: { config: [{ subnet: 10.20.31.0/24 }] }
